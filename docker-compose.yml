@@ -1,0 +1,83 @@
+name: mindbridge
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-health: &health
+  interval: 15s
+  timeout: 8s
+  retries: 8
+  start_period: 30s
+services:
+  mysql:
+    <<: *defaults
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: mindbridge
+      MYSQL_USER: bridge
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?generate .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?generate .env}
+    volumes: [mysql_data:/var/lib/mysql]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u bridge mindbridge -e 'SELECT 1'"]
+  redis:
+    <<: *defaults
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+  chroma:
+    <<: *defaults
+    build: ./backend
+    command: ["chroma","run","--path","/app/data","--host","0.0.0.0","--port","8000"]
+    volumes: [vectors:/app/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v2/heartbeat',timeout=5)"]
+  backend:
+    <<: *defaults
+    build: ./backend
+    environment:
+      APP_ENV: production
+      APP_TOKEN: ${APP_TOKEN:?generate .env}
+      TRUST_PROXY: "1"
+      ORIGINS: ${ORIGINS}
+      DATABASE_URL: mysql+pymysql://bridge:${MYSQL_PASSWORD}@mysql/mindbridge?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/0
+      CHROMA_HOST: chroma
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_URL: ${LLM_URL:-https://api.deepseek.com/chat/completions}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+    volumes: [tools_data:/app/data]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      chroma: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health',timeout=6)"]
+  frontend:
+    <<: *defaults
+    build: ./frontend
+    ports:
+      - "${BIND_IP:-127.0.0.1}:80:80"
+      - "${BIND_IP:-127.0.0.1}:443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes: [certs:/data, caddy_config:/config]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD","wget","-qO-","http://127.0.0.1:8081/ready"]
+volumes:
+  mysql_data: {}
+  vectors: {}
+  tools_data: {}
+  certs: {}
+  caddy_config: {}

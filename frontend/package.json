@@ -1,0 +1,23 @@
+{
+  "name": "mindbridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "axios": "^1.12.0",
+    "element-plus": "^2.10.0",
+    "lucide-vue-next": "^0.545.0",
+    "pinia": "^3.0.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.0",
+    "vite": "^7.1.0",
+    "vue-tsc": "^3.0.0"
+  }
+}

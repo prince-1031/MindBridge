@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" fill="none">
+<defs>
+<linearGradient id="d" x2="0" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#ffd6aa"/></linearGradient>
+<linearGradient id="m"><stop stop-color="#d8ccfc"/><stop offset="1" stop-color="#8576cf"/></linearGradient>
+<linearGradient id="h"><stop stop-color="#c0aff5"/><stop offset="1" stop-color="#53489d"/></linearGradient>
+<path id="tree" d="M0 0l-5 14h2l-5 10h3l-6 11h9v6h4v-6h9l-6-11h3L3 14h2Z"/>
+<g id="stand"><use href="#tree" x="20" y="8"/><use href="#tree" x="32" y="-3"/><use href="#tree" x="48" y="6"/><use href="#tree" x="61" y="12"/></g>
+</defs>
+<circle cx="407" cy="91" r="82" fill="#fff" opacity=".18"/><circle cx="407" cy="91" r="61" fill="url(#d)"/>
+<path d="M64 185Q157 61 216 94T332 98Q392 86 449 103T580 66L640 10V220H64" fill="#d6cafa"/>
+<path d="M78 212Q213 93 307 132C402 160 452 66 518 78Q560 83 640 32V220H78" fill="url(#m)"/>
+<path d="M211 153H640V220H211" fill="#dfdafa"/>
+<path d="M318 161h109m-47 6h85m-140 7h86m-9 10h82m-166 9h73m-28 10h57" stroke="#fff" opacity=".8" stroke-width="2"/>
+<g stroke="#645296"><path d="M194 127H566M232 159V72m6 87V72m240 88V51m7 109V51" stroke-width="4"/>
+<path d="M141 119Q188 110 235 77Q350 157 481 56Q547 98 640 89" stroke-width="2"/>
+<path d="M253 89v38m16-30v30m16-24v24m16-19v19m16-16v16m16-14v14m16-14v14m16-16v16m16-19v19m16-24v24m16-31v31m16-40v40m16-48v48m16-59v59m40-60v60m18-54v54m17-49v49"/></g>
+<path d="M0 210C103 200 175 102 240 132S292 179 358 220H0M415 220Q451 179 477 153C510 107 565 139 640 58V220" fill="url(#h)"/>
+<g fill="#7561b5"><use href="#stand" x="126" y="126"/><use href="#stand" x="184" y="97"/><use href="#stand" x="494" y="102"/><use href="#stand" x="550" y="75"/></g>
+<path d="M0 220Q180 139 272 220M442 220Q537 168 640 123V220" fill="#7863be"/>
+<g fill="#51428f"><use href="#stand" transform="translate(510 142) scale(2.1)"/><use href="#stand" transform="translate(566 86) scale(2.8)"/></g>
+<path d="M270 48q8-3 14 4q4-10 12-10m12 19q5-3 10 1q2-6 8-7m-74 14q6-1 9 3q2-6 8-7" stroke="#8171bf" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,10 @@
+import { createApp } from "vue";
+import { createPinia } from "pinia";
+import "element-plus/theme-chalk/el-message.css";
+import "element-plus/theme-chalk/el-message-box.css";
+import "element-plus/theme-chalk/el-overlay.css";
+import "element-plus/theme-chalk/el-button.css";
+import "element-plus/theme-chalk/el-switch.css";
+import "./style.css";
+import App from "./App.vue";
+createApp(App).use(createPinia()).mount("#app");

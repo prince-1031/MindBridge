@@ -1,0 +1,25 @@
+{$SITE_ADDRESS} {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+    }
+    request_body {
+        max_size 100KB
+    }
+    @service path /api/* /health
+    handle @service {
+        reverse_proxy backend:8000 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    handle {
+        root * /srv
+        file_server
+    }
+}
+:8081 {
+    respond /ready "ready"
+}
