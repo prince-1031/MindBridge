@@ -50,6 +50,13 @@ npm.cmd --prefix frontend run build
 ![真实模型问答和来源](docs/cited-chat.jpg)
 
 ## 测试与评估
+
+安装后端依赖后，在项目根目录执行 `python scripts/verify.py`（使用项目虚拟环境）。一次运行包含 33 项后端测试和两组检索对照。测试使用临时 SQLite、嵌入式 Chroma、模拟模型与真实 MCP 子进程，无需配置模型密钥或启动 Docker。
+
+评估结果保存在 `.tmp/retrieval-metrics.json`。扩展集包含 28 道库内题和 12 道库外题。混合检索的首条命中率或 MRR@3 低于 27/28，或库外误选超过 3 道时，脚本返回非零退出码。变更语料或样本后需复核基线。
+
+也可分开运行测试和评估。
+
 ```powershell
 Set-Location backend
 ..\.venv\Scripts\python -m pytest -q

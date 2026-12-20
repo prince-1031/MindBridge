@@ -132,6 +132,7 @@ class MindBridgeAgentHarness:
                 else:
                     route, query = self.coordinator.route(text, memory)
                 trace.route = plan["route"] = route
+                plan["safety_override"] = bool(signal)
                 if route in tools.COMMANDS.values():
                     draft = await self.call(trace.id, job_id or trace.id, route, query)
                 elif route in ("help", "boundary"):
@@ -160,9 +161,12 @@ class MindBridgeAgentHarness:
             with board.claim(self.safety) as review:
                 answer = self.safety.review(draft, route)
                 review["filtered"] = answer != draft
+                review["decision"] = "redact" if answer != draft else "pass"
                 if answer in (HELP, REFUSE):
                     sources = []
                     trace.route = route = "help" if answer == HELP else "boundary"
+                    review["decision"] = route
+                    events.append("输入安全拦截" if signal else "输出安全拦截")
                     events.append("安全提示")
                 review["citations"] = len(sources)
             trace.status = "done"

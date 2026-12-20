@@ -14,16 +14,21 @@ class MindBridgeSkillRegistry:
                     continue
                 key = path.parent.name
                 try:
-                    _, head, body = path.read_text(encoding="utf8").split("---", 2)
+                    prefix, head, body = path.read_text(encoding="utf8").split("---", 2)
+                    if prefix.strip() or not body.strip():
+                        continue
                     meta = dict(
                         line.split(": ", 1) for line in head.strip().splitlines()
                     )
+                    keywords = [k.strip() for k in meta["keywords"].split(",") if k.strip()]
+                    if not keywords or not meta["name"].strip():
+                        continue
                     flag = s.get(Setting, "skill." + key)
                     skills.append(
                         dict(
                             id=key,
                             name=meta["name"],
-                            keywords=meta["keywords"].split(","),
+                            keywords=keywords,
                             body=body.strip(),
                             enabled=not flag or flag.value == "on",
                         )

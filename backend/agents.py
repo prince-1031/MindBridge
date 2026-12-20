@@ -83,12 +83,22 @@ def bind_citations(answer, sources):
     return clean, [sources[int(ref) - 1] for ref in order]
 
 
+LAST_QUESTION = re.compile(
+    r"上一?个问题|上一?条(?:消息|提问)|(?:刚才|刚刚|之前)我?问[了过]?的?是?(?:什么|啥|哪|问题)"
+)
+RECALL = re.compile(r"刚才说|之前说|聊过|还记得")
+
+
+def is_recall(text):
+    return bool(LAST_QUESTION.search(text) or RECALL.search(text))
+
+
 class CoordinatorAgent:
     def route(self, text, memory):
         for keyword, tool in COMMANDS.items():
             if text.startswith(keyword):
                 return tool, text[len(keyword) :].lstrip(" ：:") or keyword
-        if re.search("刚才说|之前说|聊过|还记得|上个问题", text):
+        if is_recall(text):
             return "recall", text
         if re.fullmatch("你好[啊吗！!？?]*|hi|hello|谢谢", text.lower()):
             return "chat", text
@@ -101,10 +111,11 @@ class CoordinatorAgent:
             prompts = [
                 m["content"]
                 for m in memory["recent"]
-                if m["role"] == "user"
-                and not re.search("刚才说|聊过|还记得|之前说|上个问题", m["content"])
+                if m["role"] == "user" and not is_recall(m["content"])
             ]
             if prompts:
+                if LAST_QUESTION.search(query):
+                    return "你上次问的是：" + prompts[-1], []
                 return "之前你提到：" + "；".join(prompts), []
             if memory["summary"]:
                 return "更早的对话摘录：" + memory["summary"], []
