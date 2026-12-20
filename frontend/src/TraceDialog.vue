@@ -39,6 +39,15 @@ const memoryLabels: Record<string, string> = {
 const task = (agent: string) =>
   props.detail.tasks.find((t) => t.agent === agent);
 const coordinator = computed(() => task("CoordinatorAgent"));
+const routeReasons: Record<string, string> = {
+  safety: "触发安全规则，跳过记忆和工具",
+  command: "匹配工具指令",
+  recall: "回顾对话记录",
+  greeting: "日常问候",
+  follow_up: "沿用最近的提问主题检索",
+  question: "按当前问题检索",
+};
+const reason = computed(() => routeReasons[coordinator.value?.result?.reason ?? ""]);
 const knowledge = computed(() => task("KnowledgeAgent"));
 const safety = computed(() => task("SafetyAgent"));
 const memory = computed(() => coordinator.value?.result?.memory);
@@ -80,7 +89,8 @@ const generation = computed(() => coordinator.value?.result?.generation);
           <Workflow />
           <div>
             <h3>CoordinatorAgent</h3>
-            {{ statuses[coordinator.status] }} · 包含下游处理时间
+            {{ statuses[coordinator.status] }}<template v-if="reason"> · {{ reason }}</template>
+            · 包含下游处理时间
           </div>
           <span>{{ coordinator.ms ?? "–" }} ms</span>
         </li>

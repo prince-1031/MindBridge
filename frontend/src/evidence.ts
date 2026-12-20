@@ -31,6 +31,7 @@ export interface RunDetail {
     ms: number | null;
     status: string;
     result?: {
+      reason?: string;
       memory?: { source: string; count: number; ms: number };
       generation?: {
         model?: string;

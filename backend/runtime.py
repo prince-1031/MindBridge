@@ -113,29 +113,29 @@ class MindBridgeAgentHarness:
         events, sources = [], []
         try:
             signal = self.safety.signal(text)
+            decision = self.coordinator.route(text, signal)
             memory_start = perf_counter()
-            if signal or text.startswith(tuple(tools.COMMANDS)):
-                memory = {"recent": [], "summary": "", "source": "skipped"}
-            else:
+            if decision.needs_memory:
                 memory = await asyncio.to_thread(self.memory.read, conv)
+            else:
+                memory = {"recent": [], "summary": "", "source": "skipped"}
             memory_ms = elapsed(memory_start)
             events.append(f"记忆 · {len(memory['recent'])} 条")
             with board.claim(self.coordinator) as plan:
-                plan["memory"] = dict(
-                    source=memory["source"],
-                    count=len(memory["recent"]),
-                    ms=memory_ms,
-                )
-                route = signal
-                if route:
-                    query = text
-                else:
-                    route, query = self.coordinator.route(text, memory)
+                decision = decision.resolve(memory["recent"])
+                plan["memory"] = {
+                    "source": memory["source"],
+                    "count": len(memory["recent"]),
+                    "ms": memory_ms,
+                }
+                route, query = decision.route, decision.query
+                # The expanded query may include previous messages. Store only a reason code.
+                plan["reason"] = decision.reason
                 trace.route = plan["route"] = route
                 plan["safety_override"] = bool(signal)
-                if route in tools.COMMANDS.values():
+                if decision.reason == "command":
                     draft = await self.call(trace.id, job_id or trace.id, route, query)
-                elif route in ("help", "boundary"):
+                elif decision.reason == "safety":
                     draft = ""
                 else:
                     if route == "knowledge":
@@ -146,7 +146,8 @@ class MindBridgeAgentHarness:
                             result["documents"] = [x["id"] for x in sources]
                             result["method"] = "BM25 + Chroma · RRF"
                             result["passages"] = [
-                                dict(part=x["part"], ranks=x["ranks"]) for x in sources
+                                {"part": x["part"], "ranks": x["ranks"]}
+                                for x in sources
                             ]
                     plan["generation"] = {}
                     draft, sources = await self.coordinator.compose(
@@ -194,15 +195,15 @@ class MindBridgeAgentHarness:
             raise ExecutionError(trace.id) from None
         if route in CONTEXT_ROUTES:
             await asyncio.to_thread(self.memory.publish, conv, context)
-        return dict(
-            conversation_id=conv.id,
-            trace_id=trace.id,
-            route=route,
-            request=text,
-            answer=answer,
-            sources=sources,
-            origin=answer_origin(events),
-        )
+        return {
+            "conversation_id": conv.id,
+            "trace_id": trace.id,
+            "route": route,
+            "request": text,
+            "answer": answer,
+            "sources": sources,
+            "origin": answer_origin(events),
+        }
 
 
 harness = MindBridgeAgentHarness()

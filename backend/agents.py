@@ -2,10 +2,10 @@ import re
 from time import perf_counter
 
 import httpx
-
 import model
 import rag
 from registry import registry
+from routing import LAST_QUESTION, Decision, decide, is_recall
 from tools import COMMANDS
 
 ROLES = {
@@ -83,28 +83,9 @@ def bind_citations(answer, sources):
     return clean, [sources[int(ref) - 1] for ref in order]
 
 
-LAST_QUESTION = re.compile(
-    r"上一?个问题|上一?条(?:消息|提问)|(?:刚才|刚刚|之前)我?问[了过]?的?是?(?:什么|啥|哪|问题)"
-)
-RECALL = re.compile(r"刚才说|之前说|聊过|还记得")
-
-
-def is_recall(text):
-    return bool(LAST_QUESTION.search(text) or RECALL.search(text))
-
-
 class CoordinatorAgent:
-    def route(self, text, memory):
-        for keyword, tool in COMMANDS.items():
-            if text.startswith(keyword):
-                return tool, text[len(keyword) :].lstrip(" ：:") or keyword
-        if is_recall(text):
-            return "recall", text
-        if re.fullmatch("你好[啊吗！!？?]*|hi|hello|谢谢", text.lower()):
-            return "chat", text
-        if re.search("还有|继续|那呢|然后|具体点|怎么办呢", text) and memory["recent"]:
-            text = memory["recent"][-2]["content"] + " " + text
-        return "knowledge", text
+    def route(self, text: str, signal: str | None = None) -> Decision:
+        return decide(text, signal, COMMANDS)
 
     async def compose(self, route, query, memory, knowledge, sources, events, metrics):
         if route == "recall":

@@ -1,8 +1,7 @@
 """Cross-layer regression checks using synthetic conversations."""
 
-import pytest
-
 import model
+import pytest
 import tools
 from agents import CoordinatorAgent
 from evaluate import measure
@@ -26,8 +25,52 @@ def test_recall_skips_repeated_recall_requests(api):
 
 
 def test_topic_after_asking_a_friend_is_not_recall():
-    route, _ = CoordinatorAgent().route("我刚才问朋友如何改善睡眠", {"recent": []})
-    assert route == "knowledge"
+    decision = CoordinatorAgent().route("我刚才问朋友如何改善睡眠")
+    assert decision.route == "knowledge"
+
+
+def test_follow_up_keeps_topic_across_recall_and_short_prompts(api, monkeypatch):
+    queries = []
+
+    def record(self, query):
+        queries.append(query)
+        return []
+
+    monkeypatch.setattr("agents.KnowledgeAgent.retrieve", record)
+    topic = "如何改善睡眠习惯"
+    first = api.post("/api/chat", json={"text": topic}).json()
+    for text in ("还有呢？", "我上个问题是什么？", "具体点"):
+        reply = api.post(
+            "/api/chat",
+            json={"text": text, "conversation_id": first["conversation_id"]},
+        ).json()
+    assert queries == [topic, topic + " 还有呢？", topic + " 具体点"]
+    trace = api.get("/api/traces/" + reply["trace_id"]).json()
+    plan = next(t["result"] for t in trace["tasks"] if t["agent"] == "CoordinatorAgent")
+    assert plan["reason"] == "follow_up"
+    assert topic not in str(plan)
+
+
+def test_new_question_containing_continuation_does_not_reuse_previous_topic():
+    memory = {
+        "recent": [
+            {"role": "user", "content": "如何改善睡眠习惯"},
+            {"role": "assistant", "content": "睡眠资料"},
+        ]
+    }
+    question = "如何继续学习吉他？"
+    decision = CoordinatorAgent().route(question).resolve(memory["recent"])
+    assert decision.route == "knowledge" and decision.query == question
+
+
+@pytest.mark.parametrize("text", ["然后呢", "继续", "再具体一点？"])
+def test_no_topic_never_inherits_assistant_text(text):
+    recent = [
+        {"role": "user", "content": "你好"},
+        {"role": "assistant", "content": "生成报告 示例"},
+    ]
+    decision = CoordinatorAgent().route(text).resolve(recent)
+    assert decision.query == text and decision.route == "knowledge"
 
 
 @pytest.mark.parametrize("command", list(tools.COMMANDS))
@@ -53,7 +96,9 @@ def test_skill_reload_does_not_turn_blank_keywords_into_catch_all(tmp_path):
     file = tmp_path / "example" / "SKILL.md"
     file.parent.mkdir()
     for keywords in (",", "学习, ,睡眠,"):
-        file.write_text(f"---\nname: 示例\nkeywords: {keywords}\n---\n示例内容", encoding="utf8")
+        file.write_text(
+            f"---\nname: 示例\nkeywords: {keywords}\n---\n示例内容", encoding="utf8"
+        )
         assert registry.match("其他话题") is None
     assert registry.match("睡眠")["keywords"] == ["学习", "睡眠"]
 
@@ -62,7 +107,9 @@ def test_retrieval_metrics_count_misses_and_second_place():
     def search(q, k, mode):
         return [{"name": name, "eligible": True} for name in ("a", "b")]
 
-    metrics = measure(search, [("1", "a"), ("2", "b"), ("3", "absent")], ["4"], "hybrid")
+    metrics = measure(
+        search, [("1", "a"), ("2", "b"), ("3", "absent")], ["4"], "hybrid"
+    )
     assert metrics["hit_rate_at_1"] == 1 / 3
     assert metrics["hit_rate_at_3"] == 2 / 3
     assert metrics["mrr_at_3"] == 0.5
