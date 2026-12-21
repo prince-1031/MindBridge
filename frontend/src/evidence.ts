@@ -50,3 +50,22 @@ export interface RunDetail {
   calls: { name: string; ms: number; status: string }[];
   messages: ChatMessage[];
 }
+
+export interface BackgroundJob {
+  id: string;
+  created: number;
+  prompt: string;
+  attempts: number;
+  max_attempts: number;
+  due: number;
+  trace_id: string | null;
+  error: string | null;
+  status: "queued" | "running" | "done" | "dead";
+  history: {
+    number: number;
+    started: number;
+    finished: number | null;
+    trace_id: string | null;
+    outcome: "running" | "done" | "failed" | "expired" | "timeout" | "cancelled";
+  }[];
+}

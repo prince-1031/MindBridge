@@ -30,7 +30,8 @@ import { api, useWorkspace } from "./store";
 import RetrievalPanel from "./RetrievalPanel.vue";
 import EvidenceAnswer from "./EvidenceAnswer.vue";
 import TraceDialog from "./TraceDialog.vue";
-import type { ChatMessage, RunDetail } from "./evidence";
+import JobQueue from "./JobQueue.vue";
+import type { ChatMessage, RunDetail, BackgroundJob } from "./evidence";
 
 const w = useWorkspace();
 const icons = [
@@ -74,7 +75,7 @@ const traces = ref<any[]>([]),
   messages = ref<ChatMessage[]>([]),
   docs = ref<any[]>([]),
   lab = ref<InstanceType<typeof RetrievalPanel>>(),
-  jobs = ref<any[]>([]);
+  jobs = ref<BackgroundJob[]>([]);
 const detail = ref<RunDetail | null>(null),
   cid = ref(""),
   prompt = ref(""),
@@ -530,23 +531,7 @@ onUnmounted(() => clearInterval(timer));
               /><button class="primary" :disabled="busy"><Plus />提交</button>
             </form>
           </article>
-          <article class="box">
-            <h2>任务队列</h2>
-            <p v-if="!jobs.length">暂无后台任务</p>
-            <div class="line" v-for="j in jobs">
-              <div>
-                <h3>{{ j.kind }} · {{ j.prompt.slice(0, 32) }}</h3>
-                <code>{{ j.id }}</code><br />{{ date(j.created) }} · 重试
-                {{ Math.max(0, j.attempts - 1) }} / 2 {{ j.error }}
-              </div>
-              <i /><span class="pill" :class="j.status">{{
-                statuses[j.status]
-              }}</span
-              ><button v-if="j.trace_id" @click="inspect(j.trace_id)">
-                追踪
-              </button>
-            </div>
-          </article>
+          <JobQueue :jobs="jobs" @inspect="inspect" />
         </template>
       </section>
     </main>

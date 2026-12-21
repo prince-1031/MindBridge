@@ -11,6 +11,8 @@ erDiagram
  agent_tasks ||--o| agent_artifacts : produces
  agent_traces ||--o{ tool_calls : invokes
  async_tasks o|--o| agent_traces : latest
+ async_tasks ||--o{ job_attempts : attempts
+ job_attempts o|--o| agent_traces : execution
  documents ||..o{ ChromaChunks : indexes
 ```
 
@@ -26,7 +28,8 @@ erDiagram
 |tool_calls|id，trace_id 外键索引|工具名、状态和耗时，不记参数|
 |documents|id|脱敏文本、文件名、片段数。向量元数据按 doc 和 part 回查|
 |memory_summaries|conversation_id 同时是主键和外键|累计摘录，最多 600 字|
-|async_tasks|id，key_hash 唯一，status、due 索引|记录尝试次数、下次执行时间和最近一次 Trace|
+|async_tasks|id，key_hash 唯一，status 索引|记录尝试次数、下次执行时间和最近一次 Trace|
+|job_attempts|job_id 与 number 联合主键，trace_id 唯一，outcome 与 deadline 联合索引|保存每次领取、到期和结束时间，按期限回收中断任务。详见[队列恢复](QUEUE.md)|
 |settings|name|首次初始化标记及技能开关|
 
 迁移 `40b2b03d6c71` 在原有业务表之外增加账号和登录会话表，不重写对话、文档和任务。工作区只创建 id 为 1 的账号，主键约束可阻止并发初始化产生多个账号。数据属于同一个工作区，尚无多用户隔离。

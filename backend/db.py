@@ -8,6 +8,7 @@ from sqlalchemy import (
     BigInteger,
     Column,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -138,6 +139,18 @@ class Job(Base):
     due = stamp()
     trace_id = ref("agent_traces", True)
     error = Column(String(80))
+
+
+class JobAttempt(Base):
+    __tablename__ = "job_attempts"
+    __table_args__ = (Index("ix_attempt_expiry", "outcome", "deadline"),)
+    job_id = Column(String(32), ForeignKey("async_tasks.id"), primary_key=True)
+    number = Column(Integer, primary_key=True, autoincrement=False)
+    trace_id = Column(String(32), ForeignKey("agent_traces.id"), unique=True)
+    started = Column(BigInteger, nullable=False)
+    deadline = Column(BigInteger, nullable=False)
+    finished = Column(BigInteger)
+    outcome = Column(String(24), nullable=False)
 
 
 class Setting(Base):

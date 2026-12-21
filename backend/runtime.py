@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from time import perf_counter
 from weakref import WeakValueDictionary
 
+import job_store
 import tools
 from agents import HELP, REFUSE, CoordinatorAgent, KnowledgeAgent, SafetyAgent, redact
 from db import Artifact, Call, Conversation, Message, Session, Task, Trace, now, uid
@@ -83,17 +84,17 @@ class MindBridgeAgentHarness:
             with Session.begin() as s:
                 s.add(call)
 
-    async def run(self, text, cid=None, job_id=None):
+    async def run(self, text, cid=None, claim: job_store.Claim | None = None):
         if not 0 < len(text.strip()) <= 2000:
             raise ValueError
         conversation_id = cid or uid()
         lock = self.locks.setdefault(conversation_id, asyncio.Lock())
         async with lock, self.slots:
             return await self._execute(
-                redact(text.strip())[:2000], conversation_id, job_id, cid is None
+                redact(text.strip())[:2000], conversation_id, claim, cid is None
             )
 
-    async def _execute(self, text, cid, job_id, is_new):
+    async def _execute(self, text, cid, claim, is_new):
         start = perf_counter()
         with Session.begin() as s:
             conv = (
@@ -108,6 +109,8 @@ class MindBridgeAgentHarness:
             trace = Trace(id=uid(), conversation_id=conv.id, status="running")
             s.add(trace)
             s.flush()
+            if claim:
+                job_store.bind_trace(s, claim, trace.id)
             s.add(Message(trace_id=trace.id, role="user", content=text))
         board = CollaborationBlackboard(trace.id)
         events, sources = [], []
@@ -134,7 +137,9 @@ class MindBridgeAgentHarness:
                 trace.route = plan["route"] = route
                 plan["safety_override"] = bool(signal)
                 if decision.reason == "command":
-                    draft = await self.call(trace.id, job_id or trace.id, route, query)
+                    draft = await self.call(
+                        trace.id, claim.job_id if claim else trace.id, route, query
+                    )
                 elif decision.reason == "safety":
                     draft = ""
                 else:
@@ -174,6 +179,8 @@ class MindBridgeAgentHarness:
             trace.ms = elapsed(start)
             trace.events = events
             with Session.begin() as s:
+                if claim:
+                    job_store.complete(s, claim)
                 conv.updated = now()
                 s.add(conv)
                 s.add(trace)

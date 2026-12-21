@@ -4,7 +4,7 @@
 
 MindBridge 用心理健康科普资料演示这类对话。点击答案中的编号可以核对原文，打开执行追踪可以查看路由原因、检索结果、模型耗时和工具调用。
 
-[运行项目](#快速开始) · [路由策略](backend/routing.py) · [问答追踪](docs/trace.jpg) · [检索评估](#检索评估) · [架构图](docs/ARCHITECTURE.md)
+[运行项目](#快速开始) · [路由策略](backend/routing.py) · [问答追踪](docs/trace.jpg) · [检索评估](#检索评估) · [队列故障恢复](docs/QUEUE.md) · [架构图](docs/ARCHITECTURE.md)
 
 ![问答工作台中的回答与资料来源](docs/cited-chat.jpg)
 
@@ -30,7 +30,7 @@ MindBridge 用心理健康科普资料演示这类对话。点击答案中的编
 | [路由](backend/routing.py) → [智能体](backend/agents.py) | 安全规则优先于工具指令。智能体按显式流程协作，只有知识问答需要查资料。任务记录保存路由原因码，不额外保存拼接后的问题。 |
 | [检索](backend/rag.py) → [排序](backend/retrieval.py) | 合并 BM25 与 Chroma 的排名，再筛选可引用片段。无合适依据时跳过模型，引用编号无效时回退到资料摘录。 |
 | [会话记忆](backend/memory.py) → [执行追踪](frontend/src/TraceDialog.vue) | 数据库提交后更新 Redis。缓存不可用时从数据库恢复。Vue 追踪面板把任务、来源和耗时放在同一轮对话中。 |
-| [工具](backend/tools.py) → [后台任务](backend/jobs.py) | 明确指令可以调用 MCP。后台提交使用幂等键去重，失败后限次重试。当前按单进程工作区设计。 |
+| [工具](backend/tools.py) → [后台任务](backend/jobs.py) | 明确指令可以调用 MCP。[任务存储](backend/job_store.py)按尝试编号校验提交权，回复与任务完成状态一同提交。当前按单进程工作区设计。 |
 
 ## 检索评估
 
@@ -92,7 +92,7 @@ npm.cmd --prefix frontend run build
 1. 发起对话，输入“请用两句话介绍考试压力管理和睡眠习惯，分别标注来源。”点击回复中的编号，核对原始片段，再输入“还记得上个问题吗”验证记忆。
 2. 打开[执行追踪](docs/trace.jpg)，查看上下文来源、召回数量、模型耗时、Token 用量与最终引用数。测试机器没有 Redis 时会显示数据库读取。
 3. 进入[知识库](docs/retrieval.jpg)，检索“考试压力大，晚上睡不着，有哪些调整方法？”，切换混合检索、关键词、向量，对比各路排名。内置的四段示例资料参考 [WHO 压力科普](https://www.who.int/news-room/questions-and-answers/item/stress)，为教学改写。
-4. 异步任务提交“生成报告 学习与休息”，查看工具调用与结果。追加备注和模拟预警也可用同名前缀，预警不会发送外部消息。
+4. 异步任务提交“生成报告 学习与休息”，展开「执行记录」查看每次尝试的耗时和追踪。追加备注和模拟预警也可用同名前缀，预警不会发送外部消息。
 
 ## 进一步阅读
 

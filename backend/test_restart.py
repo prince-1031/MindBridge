@@ -25,7 +25,28 @@ def test_restart(tmp_path):
             timeout=60,
         )
 
+    run("-m", "alembic", "upgrade", "40b2b03d6c71")
+    run(
+        "-c",
+        """import db
+with db.Session.begin() as session:
+    for number in (1, 3):
+        session.add(db.Job(id=str(number), key_hash=str(number),
+                           prompt="legacy", attempts=number, status="running"))
+""",
+    )
     run("-m", "alembic", "upgrade", "head")
+    run(
+        "-c",
+        """import db, job_store
+job_store.recover_startup()
+with db.Session() as session:
+    assert session.get(db.Job, "1").status == "queued"
+    assert session.get(db.Job, "3").status == "dead"
+    assert session.query(db.JobAttempt).count() == 0
+assert job_store.claim_next().number == 2
+""",
+    )
     run(
         "-c",
         "import asyncio,rag,runtime; rag.startup(); rag.add('test.md','蓝鲸测试用例'); asyncio.run(runtime.harness.run('你好'))",

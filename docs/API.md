@@ -30,7 +30,7 @@
 |DELETE /api/documents/{id}|删除文档与索引，历史保留|
 |POST /api/search?k=3&mode=hybrid|text，k 取 1 到 10。mode 可取 hybrid、keyword、vector。只影响此次检索实验，聊天默认使用 hybrid|
 |POST /api/jobs|text 和客户端生成的 key，8 到 100 字符。202 入队，相同键和内容返回同一任务|
-|GET /api/jobs 和 /api/jobs/{id}|任务历史及单项详情，重试数为 attempts 减一，最小 0|
+|GET /api/jobs 和 /api/jobs/{id}|最近 100 项或单项详情。attempts 为领取次数，max_attempts 为上限，history 按尝试编号升序排列。旧任务可能没有历史明细，见[队列恢复](QUEUE.md)|
 
 ```json
 {"text":"睡前可以刷手机吗？"}

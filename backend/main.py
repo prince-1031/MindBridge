@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import auth
+import job_store
 import jobs
 import memory
 import model
@@ -56,10 +57,7 @@ api = APIRouter(prefix="/api", dependencies=[Depends(auth.require_user)])
 @asynccontextmanager
 async def lifespan(app):
     rag.startup()
-    with Session.begin() as s:
-        for table in [Trace, Task]:
-            s.query(table).filter_by(status="running").update({"status": "failed"})
-    jobs.recover()
+    job_store.recover_startup()
     worker = asyncio.create_task(jobs.worker())
     try:
         yield
@@ -302,22 +300,21 @@ def detail(tid: str):
 
 
 @api.get("/jobs")
-def listing():
-    return rows(Job)
+def listing() -> list[jobs.JobView]:
+    return jobs.views()
 
 
 @api.get("/jobs/{jid}")
-def job(jid: str):
-    with Session() as s:
-        item = s.get(Job, jid)
-        if not item:
-            raise LookupError
-        return item
+def job(jid: str) -> jobs.JobView:
+    items = jobs.views(jid)
+    if not items:
+        raise LookupError
+    return items[0]
 
 
 @api.post("/jobs", status_code=202)
-def submit(data: Submission):
-    return jobs.enqueue(data.key, data.text)
+def submit(data: Submission) -> jobs.JobView:
+    return job(jobs.enqueue(data.key, data.text).id)
 
 
 app.include_router(api)
