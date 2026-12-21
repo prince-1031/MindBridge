@@ -32,6 +32,8 @@ erDiagram
 |job_attempts|job_id 与 number 联合主键，trace_id 唯一，outcome 与 deadline 联合索引|保存每次领取、到期和结束时间，按期限回收中断任务。详见[队列恢复](QUEUE.md)|
 |settings|name|首次初始化标记及技能开关|
 
+迁移 [91fc2d78a410](../backend/migrations/versions/91fc2d78a410_job_attempts.py) 增加任务尝试明细。此前的尝试不补造历史，旧任务的 `attempts` 可以大于明细行数。
+
 迁移 `40b2b03d6c71` 在原有业务表之外增加账号和登录会话表，不重写对话、文档和任务。工作区只创建 id 为 1 的账号，主键约束可阻止并发初始化产生多个账号。数据属于同一个工作区，尚无多用户隔离。
 
 MCP 进程单独使用 data/tools.db 的 records 表，按幂等键保留报告及备注。向量和 SQL 无分布式事务，重建使用新向量卷并以 SQL 原文为准。删除文档不会清除旧消息、备份或历史引用。勿用真实患者资料。
